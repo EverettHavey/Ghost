@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ecto-Linguist: Spirit Box Word Generator</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Configure Tailwind for custom theme and font -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'eerie-black': '#1a1a1a',
+                        'phantom-gray': '#2d2d2d',
+                        'spirit-green': '#00ff7f', // Neon green for display
+                        'ghost-white': '#f0f0f0',
+                    },
+                    fontFamily: {
+                        // Using Inter as the default
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['Courier New', 'monospace'],
+                    },
+                    // Custom animation for the "glowing" text
+                    keyframes: {
+                        glow: {
+                            '0%, 100%': { 'text-shadow': '0 0 5px rgba(0, 255, 127, 0.5), 0 0 10px rgba(0, 255, 127, 0.3)' },
+                            '50%': { 'text-shadow': '0 0 10px rgba(0, 255, 127, 0.8), 0 0 20px rgba(0, 255, 127, 0.6)' },
+                        }
+                    },
+                    animation: {
+                        glow: 'glow 1.5s ease-in-out infinite',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Apply the custom font and background */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1a1a1a; /* Eerie Black */
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+
+        /* Styling for the main output display */
+        #word-display {
+            min-height: 8rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Main Container (Responsive Card) -->
+    <div class="w-full max-w-lg bg-phantom-gray p-8 md:p-10 rounded-xl shadow-2xl border border-spirit-green/50 transform transition-all duration-300 hover:shadow-[0_0_30px_rgba(0,255,127,0.7)]">
+
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-spirit-green mb-2 tracking-wider">
+                ECTO-LINGUIST
+            </h1>
+            <p class="text-ghost-white/70 text-sm italic">
+                A Simple Spirit Box
+            </p>
+        </header>
+
+        <!-- Word Output Display -->
+        <div id="word-display" class="bg-eerie-black border-2 border-spirit-green/80 rounded-lg mb-8 p-4 shadow-inner">
+            <p id="generated-word" class="text-5xl md:text-7xl font-mono text-spirit-green/90 animate-glow select-none">
+                ...IDLE...
+            </p>
+        </div>
+
+        <!-- Control Panel -->
+        <div class="flex flex-col items-center">
+            <button id="generate-button"
+                    class="w-full py-3 px-6 bg-spirit-green text-phantom-gray font-extrabold text-lg rounded-xl shadow-lg
+                           hover:bg-spirit-green/80 transition duration-150 ease-in-out
+                           transform hover:scale-[1.03] active:scale-[0.98]
+                           focus:outline-none focus:ring-4 focus:ring-spirit-green/50 disabled:opacity-50 disabled:cursor-wait">
+                Scan
+            </button>
+            <p class="text-ghost-white/50 text-xs mt-3">
+                Tap to manifest a word from the static.
+            </p>
+        </div>
+
+        <!-- Footer / Instructions -->
+        <footer class="mt-8 pt-4 border-t border-phantom-gray/50 text-center">
+            <p class="text-ghost-white/60 text-xs leading-relaxed">
+                * Please feel free to use this for ghost investigations 
+            </p>
+        </footer>
+
+    </div>
+
+    <script>
+        // Set the app ID and Firebase config/auth token variables (Mandatory for Firestore integration, kept for completeness)
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        // --- 1. The Simulated Dictionary (words.json content) ---
+        // This is a large array of thematically appropriate and common words.
+        const dictionary = [
+            "PHANTOM", "ROBLOX", "GAME", "JAPAN", "AMERICA", "CLUB", "POOL", "SPECTER", "APPARITION", "ECTOPLASM", "WHISPER", "CHILL", "SHADOW", "PRESENCE",
+            "VOICE", "SPIRIT", "HOLLOW", "MANIFEST", "SHROUD", "CRYPTIC", "PORTAL", "ECHO", "WRAITH", 
+            "POLTERGEIST", "ORB", "UNKNOWN", "SILENCE", "FEAR", "LISTEN", "CONTACT", "DARKNESS", "EMBRACE", 
+            "DEPART", "REVEAL", "TREMBLE", "LOST", "UNSEEN", "MORTAL", "REALM", "COLD", "BARRIER", "UNREST", 
+            "SEEK", "ANSWER", "RELEASE", "FOREVER", "TRAP", "MIRROR", "SENSE", "TRUTH", "LIE", "SOUL", "FATE", 
+            "MEMORY", "GONE", "MESSAGE", "WATCH", "DEATH", "LIFE", "CURSE", "BLESS", "HOME", "EXIT", "STAY", 
+            "FLICKER", "SOUND", "TOUCH", "WARN", "DANGER", "SAFE", "HELP", "PAIN", "ANGER", "CALM", "WAIT", 
+            "SOON", "NEVER", "OPEN", "CLOSE", "DOOR", "WINDOW", "LIGHT", "HEAVY", "WALK", "RUN", "FALL", "RISE", 
+            "NAME", "TIME", "BLOOD", "TEAR", "STONE", "WATER", "FIRE", "EARTH", "PAST", "FUTURE", "NOW", "WHERE", 
+            "HERE", "THEM", "US", "MINE", "YOURS", "MOVE", "STOP", "GATE", "SEAL", "BREAK", "SLEEP", "WAKE", 
+            "JUDGE", "EMPTY", "FULL", "BELOW", "ABOVE", "ACROSS", "WITHIN", "BEYOND", "KEY", "LOCK", "HIDDEN", 
+            "FOUND", "SPEAK", "TELL", "SHOW", "GRIEF", "JOY", "RAGE", "DREAM", "REAL", "ANCIENT", "AWARE", "HEAR", 
+            "LOOK", "FIND", "TAKE", "GIVE", "GIFT", "RITUAL", "GRAVE", "MURDER", "ACCIDENT", "HELPME", "ESCAPE"
+        ];
+        
+        const generateButton = document.getElementById('generate-button');
+        const generatedWordElement = document.getElementById('generated-word');
+
+        let isGenerating = false;
+
+        /**
+         * Clears the current word and starts an animation sequence
+         * before displaying a new word.
+         */
+        function startGenerationAnimation() {
+            if (isGenerating) return;
+
+            isGenerating = true;
+            generateButton.disabled = true;
+            
+            generatedWordElement.textContent = "SCANNING...";
+            generatedWordElement.classList.add('animate-none', 'text-2xl', 'tracking-widest');
+            generatedWordElement.classList.remove('animate-glow', 'text-5xl', 'md:text-7xl');
+
+            // Simulate the frequency scan with a delayed output
+            setTimeout(() => {
+                const randomIndex = Math.floor(Math.random() * dictionary.length);
+                const randomWord = dictionary[randomIndex];
+
+                // Display the final word
+                generatedWordElement.textContent = randomWord;
+                generatedWordElement.classList.remove('animate-none', 'text-2xl', 'tracking-widest');
+                generatedWordElement.classList.add('animate-glow', 'text-5xl', 'md:text-7xl');
+
+                // Reset state
+                isGenerating = false;
+                generateButton.disabled = false;
+            }, 750); // Simulating a quick scan time
+        }
+
+        // --- 3. Event Listener ---
+        generateButton.addEventListener('click', startGenerationAnimation);
+        
+    </script>
+</body>
+</html>
